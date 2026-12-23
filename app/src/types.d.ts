@@ -57,7 +57,7 @@ type PestKind = 'pigeon' | 'brigitte' | 'warrox' | 'gadget' | 'bigo' | 'crotte';
 interface Pest {
   id: string;
   kind?: PestKind;
-  entry?: 'left' | 'right' | 'bottom';
+  entry?: 'left' | 'right' | 'bottom' | 'left-low' | 'right-high';
   author?: { name: string; avatar?: string }; // who sent it
 }
 

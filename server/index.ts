@@ -342,6 +342,8 @@ const GANG = [
   { kind: 'brigitte', name: 'Brigitte', entry: 'left' },
   { kind: 'warrox', name: 'Warrox', entry: 'right' },
   { kind: 'gadget', name: 'inspecteur', entry: 'bottom' },
+  { kind: 'bigo', name: 'Bigo', entry: 'left-low' },
+  { kind: 'crotte', name: 'Petite crotte', entry: 'right-high' },
 ] as const;
 type PestResult = { how: 'killed' | 'skipped' | 'timeout'; seconds: number };
 const pests = new Map<string, { userId: string; end: (how: PestResult['how'], source?: Peer) => void }>(); // by release ID
@@ -393,7 +395,7 @@ if (process.env.DISCORD_TOKEN) {
 
   const gangCommand = new SlashCommandBuilder()
     .setName('gang')
-    .setDescription("Envoie Brigitte, Warrox et l’inspecteur ensemble sur un écran")
+    .setDescription("Envoie Brigitte, Warrox, l’inspecteur, Bigo et Petite crotte ensemble sur un écran")
     .addUserOption((o) => o.setName('personne').setDescription('La personne en vocal').setRequired(true));
 
   const pestCommand = new SlashCommandBuilder()
@@ -459,12 +461,12 @@ if (process.env.DISCORD_TOKEN) {
       if (i.commandName === 'gang') {
         const results = Promise.all(GANG.map(({ kind, entry }) => releasePest(user.id, kind, author, entry)));
         await i.reply({
-          content: `Brigitte, Warrox et l’inspecteur arrivent chez **${name}** !`,
+          content: `Brigitte, Warrox, l’inspecteur, Bigo et Petite crotte arrivent chez **${name}** !`,
           flags: MessageFlags.Ephemeral,
         });
         const status = { killed: 'éliminé', skipped: 'raccourci utilisé', timeout: 'temps écoulé' };
         const lines = (await results).map(({ how, seconds }, index) => {
-          const label = how === 'killed' && GANG[index].kind === 'brigitte' ? 'éliminée' : status[how];
+          const label = how === 'killed' && ['brigitte', 'crotte'].includes(GANG[index].kind) ? 'éliminée' : status[how];
           return `${GANG[index].name} · ${label} en ${seconds.toFixed(1).replace('.', ',')} s`;
         });
         await i.editReply([`Résultats chez **${name}**`, ...lines].join('\n'));

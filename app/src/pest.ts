@@ -184,7 +184,7 @@
     let clip: Clip = flies ? 'fly' : 'walk';
     let clipStart = 0;
     let drawn = -1;
-    const fromLeft = entry ? entry !== 'right' : Math.random() < 0.5;
+    const fromLeft = entry ? !entry.startsWith('right') : Math.random() < 0.5;
     let x = fromLeft ? -SIZE / 2 : innerWidth + SIZE / 2;
     let y = innerHeight * (flies ? 0.3 : rand(0.55, 0.9));
     let from = { x, y };
@@ -697,7 +697,7 @@
       y = innerHeight + SIZE * FEET;
       go(now, { x: innerWidth / 2, y: innerHeight - 20 }, false, WALK);
     } else if (entry) {
-      y = Math.min(innerHeight - 20, Math.max(SIZE * FEET, innerHeight * (fromLeft ? 0.42 : 0.68)));
+      y = Math.min(innerHeight - 20, Math.max(SIZE * FEET, innerHeight * { left: 0.42, right: 0.68, 'left-low': 0.88, 'right-high': 0.36 }[entry]));
       const inset = Math.min(SIZE * 0.85, innerWidth * 0.23);
       go(now, { x: fromLeft ? inset : innerWidth - inset, y }, false, WALK);
     } else if (flies) go(now, { x: innerWidth * rand(0.3, 0.7), y: innerHeight * rand(0.5, 0.85) }, true, 620);

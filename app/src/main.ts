@@ -109,6 +109,7 @@ app.whenReady().then(() => {
   });
   for (const ev of ['display-added', 'display-removed', 'display-metrics-changed'] as const) {
     screen.on(ev as 'display-added', () => {
+      if (quitting) return; // the windows may be gone already
       applySettings();
       pushState();
     });

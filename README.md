@@ -25,7 +25,7 @@ L'app vit dans la barre des menus (Mac) ou près de l'horloge (Windows). Au prem
 | `/stop` | Coupe le mème en cours chez tout le monde |
 | `/clearqueue` | Coupe le mème en cours et vide la file |
 | `/nuisible` | Lâche un pigeon, Brigitte, Warrox, l’inspecteur, Bigo ou Petite crotte (`qui`, sinon au hasard) sur l’écran de quelqu’un en vocal : tu peux répéter la commande sur la même cible. Chaque nuisible a 3 vies et son propre chrono, visible uniquement par son expéditeur |
-| `/gang personne` | Envoie Brigitte par la gauche, Warrox par la droite et l’inspecteur par le bas. Les trois résultats sont privés. |
+| `/gang personne` | Envoie Brigitte et Bigo par la gauche, Warrox et Petite crotte par la droite, et l’inspecteur par le bas. Les cinq résultats sont privés. |
 | `/lier` | Relie ton app à ton compte Discord (une fois par appareil : Mac et PC peuvent être liés au même compte) |
 | `/delier` | Déconnecte toutes tes apps (appareil vendu ou prêté), puis refais `/lier` sur ceux que tu gardes |
 
