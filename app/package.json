@@ -1,7 +1,7 @@
 {
   "name": "livememe",
   "productName": "LiveMeme",
-  "version": "0.4.6",
+  "version": "0.4.7",
   "shell": "0.4.0",
   "main": "out/boot.js",
   "scripts": {

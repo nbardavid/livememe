@@ -6,8 +6,9 @@
   // Layout of <kind>.webp, see art/build.sh. Clips are [first frame, count, fps].
   const CELL = 384;
   const COLS = 8;
-  type Clip = 'walk' | 'idle' | 'fly' | 'dead' | 'stop' | 'open' | 'dazed' | 'light' | 'drag' | 'lady' | 'fall' | 'belly' | 'up' | 'shrug';
-  type Own = 'stop' | 'open' | 'dazed' | 'light' | 'drag' | 'lady' | 'fall' | 'belly' | 'up' | 'shrug'; // only some pests have these
+  type Own = 'stop' | 'open' | 'dazed' | 'light' | 'drag' | 'lady' | 'fall' | 'belly' | 'up' | 'shrug'
+    | 'cover' | 'hoodrun' | 'hood' | 'storm';
+  type Clip = 'walk' | 'idle' | 'fly' | 'dead' | Own;
   interface Kind {
     size: number; // px on screen for a cell
     clips: Record<Exclude<Clip, Own>, [number, number, number]> & Partial<Record<Own, [number, number, number]>>;
@@ -18,6 +19,15 @@
     flee: number;
   }
   const KINDS: Record<PestKind, Kind> = {
+    // Grin for 16 frames, then three bagels, one every 18 frames. See art/crotte.py.
+    crotte: {
+      size: 300,
+      clips: {
+        walk: [0, 24, 26], stop: [24, 8, 26], fly: [32, 16, 34], idle: [48, 70, 15],
+        cover: [118, 66, 15], hoodrun: [184, 16, 34], hood: [200, 16, 12], storm: [216, 46, 15], dead: [262, 1, 1],
+      },
+      bits: [263], stride: 78, walk: 78 * 26 / 24, flee: 117 * 34 / 16,
+    },
     // art/build-gadget.sh packs walk, stop, idle, then the wide impact frames.
     gadget: { size: 300, clips: { walk: [0, 24, 30], stop: [24, 8, 30], idle: [32, 48, 15], fly: [0, 24, 48], dead: [32, 1, 1] }, impact: [80, 32, 15], bits: [], stride: 67.1, walk: 67.1 * 30 / 24, flee: 67.1 * 48 / 24 },
     pigeon: { size: 210, clips: { walk: [0, 16, 26], idle: [16, 24, 12], fly: [40, 12, 26], dead: [52, 1, 1] }, bits: [53], walk: 86, flee: 1000 },
@@ -50,7 +60,7 @@
   const LID = 127;
   const SEAL = 128;
   const SLAP = 0.62; // point of 'open' where the lid flies off, see art/warrox.py
-  const NAMES: Record<PestKind, string> = { pigeon: 'Pigeon', brigitte: 'Brigitte', warrox: 'Warrox', gadget: 'Inspecteur', bigo: 'Bigo' };
+  const NAMES: Record<PestKind, string> = { pigeon: 'Pigeon', brigitte: 'Brigitte', warrox: 'Warrox', gadget: 'Inspecteur', bigo: 'Bigo', crotte: 'Petite crotte' };
   const LIVES = 3;
   const FEET = 0.86; // height of the feet in a cell
 
@@ -159,7 +169,7 @@
     stage.append(shadow, canvas);
     if (author) {
       if (author.avatar) badge.append(Object.assign(new Image(), { src: author.avatar, alt: '' }));
-      badge.append(`${NAMES[kind]} envoyé${kind === 'brigitte' ? 'e' : ''} par ${author.name}`);
+      badge.append(`${NAMES[kind]} envoyé${kind === 'brigitte' || kind === 'crotte' ? 'e' : ''} par ${author.name}`);
     }
     const drawCell = (c: CanvasRenderingContext2D, i: number, size: number) => {
       c.clearRect(0, 0, size, size);
@@ -214,7 +224,7 @@
     const wander = (now: number) => {
       if (flies && Math.random() < 0.35) return go(now, spot(), true, 520);
       const step = rand(160, 460) * (x < innerWidth * 0.25 ? 1 : x > innerWidth * 0.75 ? -1 : Math.random() < 0.5 ? 1 : -1);
-      const nextX = impact ? Math.max(SIZE * .6, Math.min(innerWidth - SIZE * .6, x + step)) : x + step;
+      const nextX = impact || kind === 'crotte' ? Math.max(SIZE * .6, Math.min(innerWidth - SIZE * .6, x + step)) : x + step;
       go(now, { x: nextX, y: Math.min(innerHeight - 12, Math.max(SIZE * 1.2, y + (flies ? rand(-40, 40) : rand(-15, 15)))) }, false, WALK);
     };
     const flee = (now: number) => {
@@ -274,8 +284,8 @@
     // Takes up the smoke where his hand is on the joint, already in his mouth.
     const resume = (now: number) => {
       setClip('idle', now);
-      clipStart = now - SMOKE_MS * 0.28;
-      idleUntil = clipStart + SMOKE_MS;
+      clipStart = now - IDLE_MS * 0.28;
+      idleUntil = clipStart + IDLE_MS;
     };
     // He is gone: she turns to where he was, or comes to see.
     const mourn = (now: number) => {
@@ -376,7 +386,15 @@
         if (!lives) report('killed');
         return;
       }
-      feathers(lives ? 5 : 14);
+      if (kind === 'crotte' && lives) {
+        hitAt = now;
+        idleUntil = 0;
+        from = { x, y };
+        setClip(lives === 2 ? 'cover' : 'storm', now);
+        squawk();
+        return;
+      }
+      feathers(kind === 'crotte' ? 3 : lives ? 5 : 14);
       if (hasJar) piece(JAR, 74, 0.5);
       hasJar = false;
       if (CLIPS.lady) {
@@ -501,12 +519,16 @@
       tone(110, last ? 750 : 160, 820, last ? 110 : 480, 0.3, 30);
     };
 
-    // --- Warrox's meal: munches at both licks, see 'eat' in art/warrox.py ---
+    const trail = kind === 'crotte' ? createCrotteTrail(stage, SIZE, tone) : undefined;
+
+    // Warrox licks his jar twice. Petite crotte takes three bites.
+    const IDLE_MS = (CLIPS.idle[1] / CLIPS.idle[2]) * 1000;
     let munched = 0;
     const eat = (now: number) => {
-      const half = Math.floor(((now - clipStart) / SMOKE_MS) * 2 + 0.4);
-      if (half > munched) munch();
-      munched = half;
+      const cycle = (now - clipStart) / IDLE_MS;
+      const bites = Math.floor(drives ? cycle * 2 + 0.4 : Math.max(0, cycle * CLIPS.idle[1] - 16) / 18 + 0.5);
+      if (bites > munched) munch();
+      munched = bites;
     };
     const unwrap = (now: number) => {
       if (hasJar || now - clipStart < OPEN_MS * SLAP) return;
@@ -517,12 +539,11 @@
     };
 
     // --- Smoke, blown out during part of each cycle of 'idle', see SMOKERS ---
-    const SMOKE_MS = (CLIPS.idle[1] / CLIPS.idle[2]) * 1000;
     let puffed = 0;
     let coughed = 0;
     const smoke = (now: number) => {
       if (!smoker || now < clipStart) return;
-      const cycle = (now - clipStart) / SMOKE_MS;
+      const cycle = (now - clipStart) / IDLE_MS;
       const k = cycle % 1;
       if (k > 0.92 && coughed !== Math.floor(cycle) + clipStart) {
         coughed = Math.floor(cycle) + clipStart;
@@ -552,6 +573,10 @@
       walkHer(now, last ? Math.min(0.1, (now - last) / 1000) : 0);
       last = now;
       if (!active.has(id)) return; // she took him off the screen
+      if (trail && hitAt && played(clip, now)) {
+        hitAt = 0;
+        flee(now);
+      }
       if (hitAt && impact && now - hitAt >= 1000 * impact[1] / impact[2]) {
         hitAt = 0;
         if (lives) flee(now);
@@ -569,16 +594,23 @@
         spin = (faceRight ? 1 : -1) * (180 * tip * tip * (3 - 2 * tip) + Math.sin(t * 14) * 6 * tip);
         if (y - SIZE > innerHeight && !her && !stage.querySelector('.feather')) return finish(); // lets the last pieces float down
       } else if (hitAt) {
-        // Hold position while the impact plays.
+        // Make room for the rug and the falling bagels if clicked at the screen edge.
+        if (clip === 'cover') {
+          const margin = Math.min(innerWidth / 2, SIZE * 0.47);
+          const target = Math.max(margin, Math.min(innerWidth - margin, from.x));
+          x = from.x + (target - from.x) * Math.min(1, Math.max(0, (now - hitAt) / 400));
+        }
       } else if (clip === 'up') {
         flat = Math.max(0, 1 - (now - clipStart) / length('up'));
         if (played('up', now)) resume(now);
       } else if (her && her.mode !== 'out') {
         if (her.mode === 'in') wait(now);
       } else if (idleUntil) {
-        if (now > idleUntil) wander(now);
+        if (clip === 'hood') {
+          if (now > idleUntil) flee(now);
+        } else if (now > idleUntil) wander(now);
         else if (clip === 'open') unwrap(now);
-        else if (drives) eat(now);
+        else if (drives || kind === 'crotte') eat(now);
         else if (smoker) smoke(now);
       } else {
         const t = Math.min(1, Math.max(0, (now - legStart) / legMs));
@@ -587,13 +619,16 @@
         y = from.y + (to.y - from.y) * e;
         lift = flies && clip === 'fly' ? Math.sin(Math.PI * t) * 110 : 0;
         if (t === 1 && leaving) return finish();
-        if (t === 1 && drives && !hasJar) {
+        if (t === 1 && trail && lives === 2) {
+          setClip('hood', now);
+          idleUntil = now + length('hood') * 2;
+        } else if (t === 1 && drives && !hasJar) {
           setClip('open', now);
           idleUntil = now + OPEN_MS;
         } else if (t === 1) {
           munched = 0;
           setClip('idle', now);
-          idleUntil = now + (flies ? rand(1100, 2600) : STOP_MS + SMOKE_MS * (Math.random() < 0.6 ? 1 : 2));
+          idleUntil = now + (flies ? rand(1100, 2600) : STOP_MS + IDLE_MS * (kind === 'crotte' || Math.random() < 0.6 ? 1 : 2));
           if (!flies) clipStart = now + STOP_MS;
           puffed = 0;
           if (flies && Math.random() < 0.7) coo();
@@ -609,9 +644,10 @@
         const t = Math.min(count - 1, Math.floor((until / STOP_MS) * count));
         frame = first + (clip === 'walk' ? t : count - 1 - t);
       } else {
-        const [first, count, fps] = CLIPS[clip as 'walk'];
+        const pose = clip === 'fly' && trail && lives === 2 ? 'hoodrun' : clip;
+        const [first, count, fps] = CLIPS[pose]!;
         const at = stride && clip === 'walk' ? ((now - legStart) / 1000) * fps + (smoker ? STOP_AT * count : 0) : ((now - clipStart) / 1000) * fps;
-        frame = first + (Math.floor(at) % count);
+        frame = first + Math.floor(Math.max(0, at)) % count;
         if (clip === 'up') frame = first + Math.max(0, count - 1 - Math.floor(at));
       }
       if (frame !== drawn) {
@@ -622,6 +658,10 @@
           ctx.drawImage(sheet, (frame % COLS) * CELL, Math.floor(frame / COLS) * CELL, CELL * cells, CELL,
             (canvas.width - cells * px) / 2, 0, cells * px, px);
         } else drawCell(ctx, frame, px);
+      }
+      if (trail) {
+        const action = clip === 'cover' || clip === 'storm' ? clip : lives === 2 ? 'hood' : 'normal';
+        trail(now, x, y, faceRight, clip === 'fly', deadAt, action, Math.max(0, now - hitAt));
       }
       const top = y - lift - SIZE * FEET;
       canvas.style.transform = `translate(${x - width * SIZE / 2}px, ${top}px) rotate(${spin}deg) scaleX(${faceRight ? 1 : -1})`;

@@ -328,8 +328,16 @@ function deliver(msg: string, guild?: Guild | null) {
 // --- /nuisible: a pest on one person's screen until they kill it --------------------
 
 const PEST_MS = 60_000; // then it leaves by itself, e.g. when a game holds the mouse
-const PEST_KINDS = ['pigeon', 'brigitte', 'warrox', 'gadget', 'bigo'] as const;
-type PestKind = (typeof PEST_KINDS)[number];
+const PESTS = {
+  pigeon: { name: 'Pigeon', icon: '🐦', released: 'Pigeon lâché', yours: 'ton pigeon', left: 'Il est reparti tout seul' },
+  brigitte: { name: 'Brigitte', icon: '🚬', released: 'Brigitte lâchée', yours: 'Brigitte', left: 'Elle est repartie toute seule' },
+  warrox: { name: 'Warrox', icon: '🍫', released: 'Warrox lâché', yours: 'Warrox', left: 'Il est reparti tout seul' },
+  gadget: { name: 'inspecteur', icon: '🕵️', released: 'Inspecteur lâché', yours: 'Inspecteur', left: 'Il est reparti tout seul' },
+  bigo: { name: 'Bigo', icon: '🌿', released: 'Bigo lâché', yours: 'Bigo', left: 'Sa meuf est venue le chercher' },
+  crotte: { name: 'Petite crotte', icon: '💩', released: 'Petite crotte lâchée', yours: 'Petite crotte', left: 'Il est parti digérer ses trois bagels' },
+};
+type PestKind = keyof typeof PESTS;
+const PEST_KINDS = Object.keys(PESTS) as PestKind[];
 const GANG = [
   { kind: 'brigitte', name: 'Brigitte', entry: 'left' },
   { kind: 'warrox', name: 'Warrox', entry: 'right' },
@@ -393,7 +401,7 @@ if (process.env.DISCORD_TOKEN) {
     .setDescription("Lâche un nuisible sur l'écran de quelqu'un en vocal")
     .addUserOption((o) => o.setName('cible').setDescription('La victime').setRequired(true))
     .addStringOption((o) =>
-      o.setName('qui').setDescription('Au hasard si tu ne choisis pas').addChoices({ name: 'Pigeon', value: 'pigeon' }, { name: 'Brigitte', value: 'brigitte' }, { name: 'Warrox', value: 'warrox' }, { name: 'inspecteur', value: 'gadget' }, { name: 'Bigo', value: 'bigo' }),
+      o.setName('qui').setDescription('Au hasard si tu ne choisis pas').addChoices(...PEST_KINDS.map((value) => ({ name: PESTS[value].name, value }))),
     );
 
   const bot = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildVoiceStates] });
@@ -463,19 +471,11 @@ if (process.env.DISCORD_TOKEN) {
         return;
       }
       const kind = (i.options.getString('qui') ?? PEST_KINDS[Math.floor(Math.random() * PEST_KINDS.length)]) as PestKind;
-      const [icon, released, yours, left] =
-        kind === 'brigitte'
-          ? ['🚬', 'Brigitte lâchée', 'Brigitte', 'Elle est repartie toute seule']
-          : kind === 'warrox'
-            ? ['🍫', 'Warrox lâché', 'Warrox', 'Il est reparti tout seul']
-            : kind === 'gadget'
-              ? ['🕵️', 'Inspecteur lâché', 'Inspecteur', 'Il est reparti tout seul']
-              : kind === 'bigo'
-                ? ['🌿', 'Bigo lâché', 'Bigo', 'Sa meuf est venue le chercher']
-                : ['🐦', 'Pigeon lâché', 'ton pigeon', 'Il est reparti tout seul'];
+      const { icon, released, yours, left } = PESTS[kind];
+      const stats = kind === 'crotte' ? '\n🏋️ Sport 0/10 · Œstrogènes 999/10 · Gougouttes en roue libre · 🥯 3 bagels deux fois par semaine' : '';
       const result = releasePest(user.id, kind, author);
       // Only the sender sees this, nothing shows in the channel. <t:…:R> is a live counter.
-      await i.reply({ content: `${icon} ${released} chez **${name}**, <t:${Math.floor(Date.now() / 1000)}:R>…`, flags: MessageFlags.Ephemeral });
+      await i.reply({ content: `${icon} ${released} chez **${name}**, <t:${Math.floor(Date.now() / 1000)}:R>…${stats}`, flags: MessageFlags.Ephemeral });
       const { how, seconds } = await result;
       const time = `${seconds.toFixed(1).replace('.', ',')} s`;
       await i.editReply(
